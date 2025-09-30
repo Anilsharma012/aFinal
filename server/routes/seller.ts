@@ -875,3 +875,84 @@ export const getSellerStats: RequestHandler = async (req, res) => {
     });
   }
 };
+
+// Delete a seller property (owner-only)
+export const deleteSellerProperty: RequestHandler = async (req, res) => {
+  try {
+    const db = getDatabase();
+    const sellerId = (req as any).userId;
+    const sellerObjId = new ObjectId(String(sellerId));
+    const { id } = req.params as { id: string };
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, error: "Invalid property ID" });
+    }
+
+    const result = await db.collection("properties").deleteOne({
+      _id: new ObjectId(id),
+      $or: [
+        { ownerId: String(sellerId) },
+        { ownerId: sellerObjId },
+        { userId: sellerObjId },
+        { userId: String(sellerId) },
+        { sellerId: sellerObjId },
+        { sellerId: String(sellerId) },
+      ],
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({ success: false, error: "Property not found or not owned by user" });
+    }
+
+    res.json({ success: true, message: "Property deleted" });
+  } catch (error: any) {
+    console.error("Error deleting seller property:", error);
+    res.status(500).json({ success: false, error: "Failed to delete property" });
+  }
+};
+
+// Resubmit a rejected property for review
+export const resubmitSellerProperty: RequestHandler = async (req, res) => {
+  try {
+    const db = getDatabase();
+    const sellerId = (req as any).userId;
+    const sellerObjId = new ObjectId(String(sellerId));
+    const { id } = req.params as { id: string };
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, error: "Invalid property ID" });
+    }
+
+    const result = await db.collection("properties").updateOne(
+      {
+        _id: new ObjectId(id),
+        $or: [
+          { ownerId: String(sellerId) },
+          { ownerId: sellerObjId },
+          { userId: sellerObjId },
+          { userId: String(sellerId) },
+          { sellerId: sellerObjId },
+          { sellerId: String(sellerId) },
+        ],
+      },
+      {
+        $set: {
+          approvalStatus: "pending",
+          rejectionReason: "",
+          adminComments: "",
+          updatedAt: new Date(),
+        },
+        $unset: { approvedAt: "", approvedBy: "" },
+      }
+    );
+
+    if (!result.matchedCount) {
+      return res.status(404).json({ success: false, error: "Property not found or not owned by user" });
+    }
+
+    res.json({ success: true, message: "Property resubmitted for review" });
+  } catch (error: any) {
+    console.error("Error resubmitting seller property:", error);
+    res.status(500).json({ success: false, error: "Failed to resubmit property" });
+  }
+};

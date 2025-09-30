@@ -420,9 +420,15 @@ export const getSellerMessages: RequestHandler = async (req, res) => {
     const sellerId = (req as any).userId;
 
     // Get messages where seller is the recipient
+    const sellerObjId = new ObjectId(String(sellerId));
     const messages = await db
       .collection("property_inquiries")
-      .find({ sellerId: new ObjectId(sellerId) })
+      .find({
+        $or: [
+          { sellerId: sellerObjId },
+          { sellerId: String(sellerId) },
+        ],
+      })
       .sort({ createdAt: -1 })
       .toArray();
 

@@ -59,7 +59,7 @@ export default function MenuDashboard({ onClose }: MenuDashboardProps) {
       if (!token) return;
 
       // Fetch properties/stats for sellers and agents
-    if (user?.userType === "seller") {
+      if (user?.userType === "seller") {
         // Prefer seller-specific aggregated stats endpoint
         const statsRes = await api.get("/seller/stats", token);
         if (statsRes?.data?.success && statsRes.data.data) {

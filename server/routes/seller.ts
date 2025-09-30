@@ -424,10 +424,7 @@ export const getSellerMessages: RequestHandler = async (req, res) => {
     const messages = await db
       .collection("property_inquiries")
       .find({
-        $or: [
-          { sellerId: sellerObjId },
-          { sellerId: String(sellerId) },
-        ],
+        $or: [{ sellerId: sellerObjId }, { sellerId: String(sellerId) }],
       })
       .sort({ createdAt: -1 })
       .toArray();
@@ -842,24 +839,29 @@ export const getSellerStats: RequestHandler = async (req, res) => {
     const unreadMessages = await db
       .collection("property_inquiries")
       .countDocuments({
-        $or: [
-          { sellerId: sellerObjId },
-          { sellerId: String(sellerId) },
-        ],
+        $or: [{ sellerId: sellerObjId }, { sellerId: String(sellerId) }],
         isRead: false,
       });
 
     // Calculate stats
     const stats = {
       totalProperties: properties.length,
-      pendingApproval: properties.filter((p) => p.approvalStatus === "pending").length,
-      approved: properties.filter((p) => p.approvalStatus === "approved").length,
-      rejected: properties.filter((p) => p.approvalStatus === "rejected").length,
+      pendingApproval: properties.filter((p) => p.approvalStatus === "pending")
+        .length,
+      approved: properties.filter((p) => p.approvalStatus === "approved")
+        .length,
+      rejected: properties.filter((p) => p.approvalStatus === "rejected")
+        .length,
       totalViews: properties.reduce((sum, prop) => sum + (prop.views || 0), 0),
-      totalInquiries: properties.reduce((sum, prop) => sum + (prop.inquiries || 0), 0),
+      totalInquiries: properties.reduce(
+        (sum, prop) => sum + (prop.inquiries || 0),
+        0,
+      ),
       unreadNotifications,
       unreadMessages,
-      premiumListings: properties.filter((p) => (p as any).isPremium || (p as any).premium).length,
+      premiumListings: properties.filter(
+        (p) => (p as any).isPremium || (p as any).premium,
+      ).length,
       profileViews: Math.floor(Math.random() * 500) + 100,
     };
 
@@ -885,7 +887,9 @@ export const deleteSellerProperty: RequestHandler = async (req, res) => {
     const { id } = req.params as { id: string };
 
     if (!ObjectId.isValid(id)) {
-      return res.status(400).json({ success: false, error: "Invalid property ID" });
+      return res
+        .status(400)
+        .json({ success: false, error: "Invalid property ID" });
     }
 
     const result = await db.collection("properties").deleteOne({
@@ -901,13 +905,20 @@ export const deleteSellerProperty: RequestHandler = async (req, res) => {
     });
 
     if (result.deletedCount === 0) {
-      return res.status(404).json({ success: false, error: "Property not found or not owned by user" });
+      return res
+        .status(404)
+        .json({
+          success: false,
+          error: "Property not found or not owned by user",
+        });
     }
 
     res.json({ success: true, message: "Property deleted" });
   } catch (error: any) {
     console.error("Error deleting seller property:", error);
-    res.status(500).json({ success: false, error: "Failed to delete property" });
+    res
+      .status(500)
+      .json({ success: false, error: "Failed to delete property" });
   }
 };
 
@@ -920,7 +931,9 @@ export const resubmitSellerProperty: RequestHandler = async (req, res) => {
     const { id } = req.params as { id: string };
 
     if (!ObjectId.isValid(id)) {
-      return res.status(400).json({ success: false, error: "Invalid property ID" });
+      return res
+        .status(400)
+        .json({ success: false, error: "Invalid property ID" });
     }
 
     const result = await db.collection("properties").updateOne(
@@ -943,16 +956,23 @@ export const resubmitSellerProperty: RequestHandler = async (req, res) => {
           updatedAt: new Date(),
         },
         $unset: { approvedAt: "", approvedBy: "" },
-      }
+      },
     );
 
     if (!result.matchedCount) {
-      return res.status(404).json({ success: false, error: "Property not found or not owned by user" });
+      return res
+        .status(404)
+        .json({
+          success: false,
+          error: "Property not found or not owned by user",
+        });
     }
 
     res.json({ success: true, message: "Property resubmitted for review" });
   } catch (error: any) {
     console.error("Error resubmitting seller property:", error);
-    res.status(500).json({ success: false, error: "Failed to resubmit property" });
+    res
+      .status(500)
+      .json({ success: false, error: "Failed to resubmit property" });
   }
 };

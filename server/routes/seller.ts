@@ -812,9 +812,19 @@ export const getSellerStats: RequestHandler = async (req, res) => {
     const sellerId = (req as any).userId;
 
     // Get properties stats
+    const sellerObjId = new ObjectId(String(sellerId));
     const properties = await db
       .collection("properties")
-      .find({ userId: new ObjectId(sellerId) })
+      .find({
+        $or: [
+          { ownerId: String(sellerId) },
+          { ownerId: sellerObjId },
+          { userId: sellerObjId },
+          { userId: String(sellerId) },
+          { sellerId: sellerObjId },
+          { sellerId: String(sellerId) },
+        ],
+      })
       .toArray();
 
     // Get notifications stats

@@ -1940,6 +1940,16 @@ export function createServer() {
   );
   app.post("/api/seller/purchase-package", authenticateToken, purchasePackage);
   app.get("/api/seller/stats", authenticateToken, getSellerStats);
+  app.delete(
+    "/api/seller/properties/:id",
+    authenticateToken,
+    deleteSellerProperty,
+  );
+  app.post(
+    "/api/seller/properties/:id/resubmit",
+    authenticateToken,
+    resubmitSellerProperty,
+  );
 
   // Chatbot routes
   app.post("/api/chatbot", sendChatbotMessage);

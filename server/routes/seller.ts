@@ -10,9 +10,20 @@ export const getSellerProperties: RequestHandler = async (req, res) => {
     const db = getDatabase();
     const sellerId = (req as any).userId;
 
+    const sellerObjId = new ObjectId(String(sellerId));
+
     const properties = await db
       .collection("properties")
-      .find({ userId: new ObjectId(sellerId) })
+      .find({
+        $or: [
+          { ownerId: String(sellerId) },
+          { ownerId: sellerObjId },
+          { userId: sellerObjId },
+          { userId: String(sellerId) },
+          { sellerId: sellerObjId },
+          { sellerId: String(sellerId) },
+        ],
+      })
       .sort({ createdAt: -1 })
       .toArray();
 

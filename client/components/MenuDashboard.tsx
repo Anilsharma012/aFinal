@@ -58,19 +58,42 @@ export default function MenuDashboard({ onClose }: MenuDashboardProps) {
       const token = localStorage.getItem("token");
       if (!token) return;
 
-      // Fetch properties for sellers and agents
-      if (user?.userType === "seller" || user?.userType === "agent") {
+      // Fetch properties/stats for sellers and agents
+    if (user?.userType === "seller") {
+        // Prefer seller-specific aggregated stats endpoint
+        const statsRes = await api.get("/seller/stats", token);
+        if (statsRes?.data?.success && statsRes.data.data) {
+          const s = statsRes.data.data;
+          setStats((prev) => ({
+            ...prev,
+            totalProperties: s.totalProperties || 0,
+            pendingApproval: s.pendingApproval || 0,
+            approved: s.approved || 0,
+            totalViews: s.totalViews || 0,
+            totalInquiries: s.totalInquiries || 0,
+            unreadNotifications: s.unreadNotifications || 0,
+          }));
+        }
+
+        // Also fetch recent properties list
+        const propsRes = await api.get("/seller/properties", token);
+        if (propsRes?.data?.success) {
+          const userProperties = propsRes.data.data as Property[];
+          setProperties(userProperties);
+        }
+      } else if (user?.userType === "agent") {
+        // Agents still use user/properties endpoint for listings
         const response = await api.get("/user/properties", token);
-        if (response.data.success) {
+        if (response?.data?.success) {
           const userProperties = response.data.data as Property[];
           setProperties(userProperties);
 
           const totalViews = userProperties.reduce(
-            (sum, prop) => sum + prop.views,
+            (sum, prop) => sum + (prop.views || 0),
             0,
           );
           const totalInquiries = userProperties.reduce(
-            (sum, prop) => sum + prop.inquiries,
+            (sum, prop) => sum + (prop.inquiries || 0),
             0,
           );
 

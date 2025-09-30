@@ -832,8 +832,9 @@ export const getSellerStats: RequestHandler = async (req, res) => {
       .collection("notifications")
       .countDocuments({
         $or: [
-          { userId: new ObjectId(sellerId), userType: "seller", isRead: false },
-          { sellerId: new ObjectId(sellerId), isRead: false }, // Support legacy format
+          { userId: sellerObjId, userType: "seller", isRead: false },
+          { sellerId: sellerObjId, isRead: false },
+          { targetUserId: sellerObjId, isRead: false },
         ],
       });
 
@@ -841,28 +842,25 @@ export const getSellerStats: RequestHandler = async (req, res) => {
     const unreadMessages = await db
       .collection("property_inquiries")
       .countDocuments({
-        sellerId: new ObjectId(sellerId),
+        $or: [
+          { sellerId: sellerObjId },
+          { sellerId: String(sellerId) },
+        ],
         isRead: false,
       });
 
     // Calculate stats
     const stats = {
       totalProperties: properties.length,
-      pendingApproval: properties.filter((p) => p.approvalStatus === "pending")
-        .length,
-      approved: properties.filter((p) => p.approvalStatus === "approved")
-        .length,
-      rejected: properties.filter((p) => p.approvalStatus === "rejected")
-        .length,
+      pendingApproval: properties.filter((p) => p.approvalStatus === "pending").length,
+      approved: properties.filter((p) => p.approvalStatus === "approved").length,
+      rejected: properties.filter((p) => p.approvalStatus === "rejected").length,
       totalViews: properties.reduce((sum, prop) => sum + (prop.views || 0), 0),
-      totalInquiries: properties.reduce(
-        (sum, prop) => sum + (prop.inquiries || 0),
-        0,
-      ),
+      totalInquiries: properties.reduce((sum, prop) => sum + (prop.inquiries || 0), 0),
       unreadNotifications,
       unreadMessages,
-      premiumListings: properties.filter((p) => p.isPremium).length,
-      profileViews: Math.floor(Math.random() * 500) + 100, // Mock data
+      premiumListings: properties.filter((p) => (p as any).isPremium || (p as any).premium).length,
+      profileViews: Math.floor(Math.random() * 500) + 100,
     };
 
     res.json({

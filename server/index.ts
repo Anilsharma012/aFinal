@@ -419,6 +419,8 @@ import {
   changeSellerPassword,
   purchasePackage,
   getSellerStats,
+  deleteSellerProperty,
+  resubmitSellerProperty,
 } from "./routes/seller";
 
 // Chatbot routes

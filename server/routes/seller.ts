@@ -10,9 +10,20 @@ export const getSellerProperties: RequestHandler = async (req, res) => {
     const db = getDatabase();
     const sellerId = (req as any).userId;
 
+    const sellerObjId = new ObjectId(String(sellerId));
+
     const properties = await db
       .collection("properties")
-      .find({ userId: new ObjectId(sellerId) })
+      .find({
+        $or: [
+          { ownerId: String(sellerId) },
+          { ownerId: sellerObjId },
+          { userId: sellerObjId },
+          { userId: String(sellerId) },
+          { sellerId: sellerObjId },
+          { sellerId: String(sellerId) },
+        ],
+      })
       .sort({ createdAt: -1 })
       .toArray();
 
@@ -409,9 +420,12 @@ export const getSellerMessages: RequestHandler = async (req, res) => {
     const sellerId = (req as any).userId;
 
     // Get messages where seller is the recipient
+    const sellerObjId = new ObjectId(String(sellerId));
     const messages = await db
       .collection("property_inquiries")
-      .find({ sellerId: new ObjectId(sellerId) })
+      .find({
+        $or: [{ sellerId: sellerObjId }, { sellerId: String(sellerId) }],
+      })
       .sort({ createdAt: -1 })
       .toArray();
 
@@ -795,9 +809,19 @@ export const getSellerStats: RequestHandler = async (req, res) => {
     const sellerId = (req as any).userId;
 
     // Get properties stats
+    const sellerObjId = new ObjectId(String(sellerId));
     const properties = await db
       .collection("properties")
-      .find({ userId: new ObjectId(sellerId) })
+      .find({
+        $or: [
+          { ownerId: String(sellerId) },
+          { ownerId: sellerObjId },
+          { userId: sellerObjId },
+          { userId: String(sellerId) },
+          { sellerId: sellerObjId },
+          { sellerId: String(sellerId) },
+        ],
+      })
       .toArray();
 
     // Get notifications stats
@@ -805,8 +829,9 @@ export const getSellerStats: RequestHandler = async (req, res) => {
       .collection("notifications")
       .countDocuments({
         $or: [
-          { userId: new ObjectId(sellerId), userType: "seller", isRead: false },
-          { sellerId: new ObjectId(sellerId), isRead: false }, // Support legacy format
+          { userId: sellerObjId, userType: "seller", isRead: false },
+          { sellerId: sellerObjId, isRead: false },
+          { targetUserId: sellerObjId, isRead: false },
         ],
       });
 
@@ -814,7 +839,7 @@ export const getSellerStats: RequestHandler = async (req, res) => {
     const unreadMessages = await db
       .collection("property_inquiries")
       .countDocuments({
-        sellerId: new ObjectId(sellerId),
+        $or: [{ sellerId: sellerObjId }, { sellerId: String(sellerId) }],
         isRead: false,
       });
 
@@ -834,8 +859,10 @@ export const getSellerStats: RequestHandler = async (req, res) => {
       ),
       unreadNotifications,
       unreadMessages,
-      premiumListings: properties.filter((p) => p.isPremium).length,
-      profileViews: Math.floor(Math.random() * 500) + 100, // Mock data
+      premiumListings: properties.filter(
+        (p) => (p as any).isPremium || (p as any).premium,
+      ).length,
+      profileViews: Math.floor(Math.random() * 500) + 100,
     };
 
     res.json({
@@ -848,5 +875,104 @@ export const getSellerStats: RequestHandler = async (req, res) => {
       success: false,
       error: "Failed to fetch stats",
     });
+  }
+};
+
+// Delete a seller property (owner-only)
+export const deleteSellerProperty: RequestHandler = async (req, res) => {
+  try {
+    const db = getDatabase();
+    const sellerId = (req as any).userId;
+    const sellerObjId = new ObjectId(String(sellerId));
+    const { id } = req.params as { id: string };
+
+    if (!ObjectId.isValid(id)) {
+      return res
+        .status(400)
+        .json({ success: false, error: "Invalid property ID" });
+    }
+
+    const result = await db.collection("properties").deleteOne({
+      _id: new ObjectId(id),
+      $or: [
+        { ownerId: String(sellerId) },
+        { ownerId: sellerObjId },
+        { userId: sellerObjId },
+        { userId: String(sellerId) },
+        { sellerId: sellerObjId },
+        { sellerId: String(sellerId) },
+      ],
+    });
+
+    if (result.deletedCount === 0) {
+      return res
+        .status(404)
+        .json({
+          success: false,
+          error: "Property not found or not owned by user",
+        });
+    }
+
+    res.json({ success: true, message: "Property deleted" });
+  } catch (error: any) {
+    console.error("Error deleting seller property:", error);
+    res
+      .status(500)
+      .json({ success: false, error: "Failed to delete property" });
+  }
+};
+
+// Resubmit a rejected property for review
+export const resubmitSellerProperty: RequestHandler = async (req, res) => {
+  try {
+    const db = getDatabase();
+    const sellerId = (req as any).userId;
+    const sellerObjId = new ObjectId(String(sellerId));
+    const { id } = req.params as { id: string };
+
+    if (!ObjectId.isValid(id)) {
+      return res
+        .status(400)
+        .json({ success: false, error: "Invalid property ID" });
+    }
+
+    const result = await db.collection("properties").updateOne(
+      {
+        _id: new ObjectId(id),
+        $or: [
+          { ownerId: String(sellerId) },
+          { ownerId: sellerObjId },
+          { userId: sellerObjId },
+          { userId: String(sellerId) },
+          { sellerId: sellerObjId },
+          { sellerId: String(sellerId) },
+        ],
+      },
+      {
+        $set: {
+          approvalStatus: "pending",
+          rejectionReason: "",
+          adminComments: "",
+          updatedAt: new Date(),
+        },
+        $unset: { approvedAt: "", approvedBy: "" },
+      },
+    );
+
+    if (!result.matchedCount) {
+      return res
+        .status(404)
+        .json({
+          success: false,
+          error: "Property not found or not owned by user",
+        });
+    }
+
+    res.json({ success: true, message: "Property resubmitted for review" });
+  } catch (error: any) {
+    console.error("Error resubmitting seller property:", error);
+    res
+      .status(500)
+      .json({ success: false, error: "Failed to resubmit property" });
   }
 };

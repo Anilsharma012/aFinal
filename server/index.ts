@@ -108,12 +108,12 @@ import {
 import {
   registerUser,
   loginUser,
-  sendOTP,          // (deprecated, but mounted)
-  verifyOTP,        // (deprecated, but mounted)
+  sendOTP, // (deprecated, but mounted)
+  verifyOTP, // (deprecated, but mounted)
   googleAuth,
   getUserProfile,
   updateUserProfile,
-  firebaseLogin,    // <-- ADD THIS
+  firebaseLogin, // <-- ADD THIS
 } from "./routes/auth";
 
 // Admin routes
@@ -419,6 +419,8 @@ import {
   changeSellerPassword,
   purchasePackage,
   getSellerStats,
+  deleteSellerProperty,
+  resubmitSellerProperty,
 } from "./routes/seller";
 
 // Chatbot routes
@@ -736,7 +738,6 @@ export function createServer() {
   app.get("/api/auth/profile", authenticateToken, getUserProfile);
   app.put("/api/auth/profile", authenticateToken, updateUserProfile);
   app.post("/api/auth/firebase-login", firebaseLogin); // ✅ ADD THIS LINE
-
 
   // Email verification routes
   app.post("/api/auth/send-verification", sendEmailVerification);
@@ -1938,6 +1939,16 @@ export function createServer() {
   );
   app.post("/api/seller/purchase-package", authenticateToken, purchasePackage);
   app.get("/api/seller/stats", authenticateToken, getSellerStats);
+  app.delete(
+    "/api/seller/properties/:id",
+    authenticateToken,
+    deleteSellerProperty,
+  );
+  app.post(
+    "/api/seller/properties/:id/resubmit",
+    authenticateToken,
+    resubmitSellerProperty,
+  );
 
   // Chatbot routes
   app.post("/api/chatbot", sendChatbotMessage);
